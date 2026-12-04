@@ -1,20 +1,20 @@
 <div align="center">
 
-# LabThread · 研究线索
+# Experiment-to-Wiki · 科研实验追踪与知识归档
 
 **相隔三个月，再打开项目，你还能说清当初为什么做这个实验吗？**
 
-一个轻量的 Codex 科研项目管理 skill，用 Git 固定代码起点，用实验目录保存证据，用 Markdown wiki 延续研究思路。
+一个轻量的 Codex skill。用 Git 追踪实验代码，用阶段记录跟进进度。配置和原始输出留在实验目录，方法、证据与结论在 wiki 中持续积累。
 
 [实验生命周期](references/experiment-lifecycle.md) · [Git 工作区](references/project-workflow.md) · [Wiki 约定](references/wiki-workflow.md) · [快速开始](#快速开始)
 
 </div>
 
-## 为什么做 LabThread
+## 为什么做 Experiment-to-Wiki
 
 读一个旧实验，通常有两种理由。讨论方法时，你想知道“改了什么、为什么有效、结论在哪些条件下成立”。准备复现时，你才需要找出当时的 commit、配置、seed 和逐例输出。把这些内容都塞进一篇不断增长的笔记，读者得先翻过几屏日志，才能找到当初的问题。
 
-LabThread 的出发点是 **keep it simple and efficient**。整套流程可以独立使用，无需部署 ARIS。平时讨论一个假设，只需写一页讨论；决定投入资源验证它时，再建立实验记录。项目沿用已有的训练和评测工具，长期维护的是一组可以直接阅读、用 Git 比较改动的文件。
+Experiment-to-Wiki 的出发点是 **keep it simple and efficient**。整套流程可以独立使用，无需部署 ARIS。平时讨论一个假设，只需写一页讨论；决定投入资源验证它时，再建立实验记录。项目沿用已有的训练和评测工具，长期维护的是一组可以直接阅读、用 Git 比较改动的文件。
 
 ## 从一个问题到一条结论
 
@@ -76,7 +76,7 @@ wiki/                           # 跨实验延续的研究思路
 将仓库克隆到 Codex 的 skills 目录，保留技能的调用名：
 
 ```bash
-git clone https://github.com/MJianM/LabThread.git \
+git clone https://github.com/MJianM/experiment-to-wiki.git \
   "${CODEX_HOME:-$HOME/.codex}/skills/research-project-management"
 ```
 
