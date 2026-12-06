@@ -12,6 +12,31 @@ ASSETS = Path(__file__).resolve().parents[1]/'assets/templates'
 START = '<!-- research-project-management:index:start -->'
 END = '<!-- research-project-management:index:end -->'
 STAGES = ('design','implementation','approvals','code-archive','results')
+INIT_DIRS = ('experiments','wiki/discussion','wiki/experiments','wiki/formal')
+INIT_FILES = (
+    ('AGENTS.md','project/AGENTS.md'),
+    ('experiments/AGENTS.md','project/experiments-AGENTS.md'),
+    ('experiments/PROGRESS.md','PROGRESS.md'),
+    ('wiki/AGENTS.md','wiki/AGENTS.md'),
+    ('wiki/index.md','wiki/index.md'),
+    ('wiki/log.md','wiki/log.md'),
+    ('wiki/project.md','wiki/project.md'),
+)
+
+
+def extract_link_targets(text):
+    cleaned = re.sub(r'(?ms)^([ \t]*)(`{3,}|~{3,})[^\n]*\n.*?^\1\2[^\n]*','',text)
+    cleaned = re.sub(r'(`+)[^`\n]+?\1','',cleaned)
+    targets = []
+    for raw in re.findall(r'\[[^\]]*\]\(([^)]+)\)',cleaned):
+        raw = raw.strip()
+        if not raw:continue
+        if raw.startswith('<') and '>' in raw:
+            target = raw[1:raw.index('>')]
+        else:
+            target = raw.split()[0]
+        targets.append(target)
+    return targets
 
 
 def git(root, *args):
@@ -53,15 +78,20 @@ def inspect_project(root):
     if wiki.exists():
         allowed={'discussion','experiments','formal','AGENTS.md','index.md','log.md','project.md'}
         for p in wiki.iterdir():
+            if p.name=='.DS_Store':continue
             if p.name not in allowed:errors.append(f'Unexpected wiki entry: {p.name}')
             if p.is_symlink():errors.append(f'Symlink in wiki structure: {p.name}')
     experiments=local(root,'experiments')
+    progress=root/'experiments/PROGRESS.md'
+    progress_text=progress.read_text(encoding='utf-8') if progress.is_file() else None
+    experiment_dirs=set()
     if experiments.exists():
         for d in sorted(experiments.iterdir()):
             if not d.is_dir() or d.name.startswith('_'):continue
             local(root,str(d.relative_to(root)))
+            experiment_dirs.add(d.name)
             try:
-                data=json.loads((d/'study.json').read_text())
+                data=json.loads((d/'study.json').read_text(encoding='utf-8'))
                 if data.get('schema_version')!=1 or data.get('name')!=d.name or type(data.get('historical_import')) is not bool:
                     raise ValueError('Invalid identity/schema')
                 for section,keys in [('base',('branch','commit','worktree')),('development',('branch','worktree'))]:
@@ -76,13 +106,19 @@ def inspect_project(root):
             for area in ('configs','outputs'):
                 if not (d/area).is_dir():errors.append(f'Missing directory: {d.name}/{area}')
             if not (wiki/'experiments'/f'{d.name}.md').exists():warnings.append(f'No wiki experiment page: {d.name}')
-            progress=root/'experiments/PROGRESS.md'
-            if progress.exists() and d.name not in progress.read_text():warnings.append(f'No progress entry detected: {d.name}; verify manually')
+            if progress_text is not None and not re.search(rf'(?<![\w.-]){re.escape(d.name)}(?![\w.-])',progress_text):
+                warnings.append(f'No progress entry detected: {d.name}; verify manually')
+    if (wiki/'experiments').is_dir():
+        for p in sorted((wiki/'experiments').glob('*.md')):
+            if p.stem not in experiment_dirs:
+                warnings.append(f'Wiki experiment page has no matching experiments/ directory: {p.stem}')
+    if (wiki/'discussion').is_dir():
+        for p in sorted((wiki/'discussion').glob('*.md')):
+            if not re.match(r'^\d{8}-',p.name):
+                warnings.append(f'Discussion filename does not start with YYYYMMDD-: {p.name}')
     count=0
     for p in documents(root):
-        text=re.sub(r'(?ms)^```.*?^```[^\n]*','',p.read_text())
-        for target in re.findall(r'\[[^\]]*\]\(([^)]+)\)',text):
-            target=target.strip('<>')
+        for target in extract_link_targets(p.read_text(encoding='utf-8')):
             if urlsplit(target).scheme or target.startswith('#'):continue
             count+=1
             path=unquote(target.split('#',1)[0])
@@ -90,11 +126,36 @@ def inspect_project(root):
     try:
         state={'branch':git(root,'branch','--show-current'),'commit':git(root,'rev-parse','HEAD'),'changes':git(root,'status','--short')}
         tracked=git(root,'ls-files').splitlines()
-        if any(p.startswith('experiments/') and '/outputs/' in p for p in tracked):errors.append('Experiment outputs are tracked by Git')
+        tracked_outputs=[p for p in tracked if p.startswith('experiments/') and '/outputs/' in p]
+        if tracked_outputs:
+            sample=', '.join(tracked_outputs[:5])
+            extra=f' (+{len(tracked_outputs)-5} more)' if len(tracked_outputs)>5 else ''
+            errors.append(f'Experiment outputs are tracked by Git ({len(tracked_outputs)}): {sample}{extra}')
         if state['changes']:warnings.append('Git working tree is dirty; this does not authorize or block ordinary documentation edits')
     except ValueError as exc:state=None;warnings.append(str(exc))
     return {'valid':not errors,'errors':errors,'warnings':warnings,'links_checked':count,'git':state,
             'boundary':'Structural checks do not certify research results, approvals or stage completion.'}
+
+
+def init_project(root, write):
+    created_dirs=[];created_files=[];skipped=[]
+    for rel in INIT_DIRS:
+        p=local(root,rel)
+        if p.exists():skipped.append(rel)
+        else:
+            created_dirs.append(rel)
+            if write:p.mkdir(parents=True,exist_ok=True)
+    for rel,template in INIT_FILES:
+        p=local(root,rel)
+        if p.exists():skipped.append(rel)
+        else:
+            created_files.append(rel)
+            if write:
+                p.parent.mkdir(parents=True,exist_ok=True)
+                with open(p,'x',encoding='utf-8') as handle:
+                    handle.write((ASSETS/template).read_text(encoding='utf-8'))
+    return {'valid':True,'written':write,'created_dirs':created_dirs,'created_files':created_files,'skipped':skipped,
+            'next':'Agent fills project-specific rules, goals and .gitignore rules; this command never overwrites existing files or modifies Git.'}
 
 
 def create_experiment(root, args):
@@ -122,13 +183,13 @@ def create_experiment(root, args):
     if args.family:data['family']=args.family
     content={'study.json':json.dumps(data,ensure_ascii=False,indent=2)+'\n'}
     for p in sorted((ASSETS/'experiment').rglob('*.md')):
-        content[str(p.relative_to(ASSETS/'experiment'))]=p.read_text().replace('{{experiment_name}}',args.name)
+        content[str(p.relative_to(ASSETS/'experiment'))]=p.read_text(encoding='utf-8').replace('{{experiment_name}}',args.name)
     if args.write:
         target.parent.mkdir(parents=True,exist_ok=True)
         with tempfile.TemporaryDirectory(prefix='.study-',dir=target.parent) as temporary:
             stage=Path(temporary)/args.name;stage.mkdir()
             for name,text in content.items():
-                p=stage/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
+                p=stage/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text,encoding='utf-8')
             for area in ('runs','evaluations','validation','analysis'):(stage/'outputs'/area).mkdir(parents=True)
             if target.exists() or target.is_symlink():raise ValueError('Destination appeared; refusing overwrite')
             stage.rename(target)
@@ -138,7 +199,7 @@ def create_experiment(root, args):
 
 def wiki_index(root, write):
     wiki=local(root,'wiki');path=local(root,'wiki/index.md')
-    old=path.read_text()
+    old=path.read_text(encoding='utf-8')
     sections=[START]
     for folder,label in [('discussion','讨论'),('experiments','实验'),('formal','正式总结')]:
         directory=local(root,'wiki/'+folder)
@@ -148,7 +209,7 @@ def wiki_index(root, write):
         if not files:sections.append('暂无；formal 仅在明确要求时生成。' if folder=='formal' else '暂无。')
         for p in files:
             local(root,str(p.relative_to(root)))
-            text=p.read_text();heading=re.search(r'^#\s+(.+)$',text,re.M)
+            text=p.read_text(encoding='utf-8');heading=re.search(r'^#\s+(.+)$',text,re.M)
             title=(heading.group(1) if heading else p.stem).replace('[','\\[').replace(']','\\]')
             status=re.search(r'^状态[：:]\s*(.+)$',text,re.M)
             suffix=' — '+(status.group(1) if status else '状态未注明') if folder=='experiments' else ''
@@ -164,7 +225,7 @@ def wiki_index(root, write):
         # Same-directory replace avoids a half-written index; preserve permissions.
         fd,name=tempfile.mkstemp(prefix='.index-',dir=wiki)
         try:
-            with os.fdopen(fd,'w') as handle:handle.write(new)
+            with os.fdopen(fd,'w',encoding='utf-8') as handle:handle.write(new)
             os.chmod(name,path.stat().st_mode & 0o777)
             os.replace(name,path)
         finally:
@@ -178,6 +239,7 @@ def main():
     parser.add_argument('--root',type=Path,default=Path.cwd())
     commands=parser.add_subparsers(dest='command',required=True)
     commands.add_parser('check')
+    init_cmd=commands.add_parser('init');init_mode=init_cmd.add_mutually_exclusive_group();init_mode.add_argument('--write',action='store_true');init_mode.add_argument('--dry-run',action='store_true')
     create=commands.add_parser('new-experiment');create.add_argument('name')
     for field in ('base-branch','base-commit','base-worktree','development-branch','development-worktree'):create.add_argument('--'+field,required=True)
     create.add_argument('--family')
@@ -187,6 +249,7 @@ def main():
     try:
         if not root.is_dir():raise ValueError('Project root must exist')
         if args.command=='check':result=inspect_project(root)
+        elif args.command=='init':result=init_project(root,args.write)
         elif args.command=='new-experiment':result=create_experiment(root,args)
         else:result=wiki_index(root,args.write)
         print(json.dumps(result,ensure_ascii=False,indent=2))

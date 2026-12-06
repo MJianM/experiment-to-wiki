@@ -18,7 +18,7 @@ description: Use when establishing or maintaining a research project's experimen
 | 整理讨论、更新实验 Wiki、正式总结 | [Wiki 工作流程](references/wiki-workflow.md)；只维护请求涉及的内容 |
 | 检查结构、生成实验模板、核对索引 | 下述 CLI；执行前明确项目根目录 |
 
-介绍目录、修改一处链接、解释理论不需要启动五阶段流程。研究想法讨论先记入 discussion，不因为讨论方法就选择 base 或创建实验。训练方法、指标口径和资源调度由项目决定；不调用 ARIS，不附带任何外部通知。
+介绍目录、修改一处链接、解释理论不需要启动五阶段流程。研究想法讨论先记入 discussion，不因为讨论方法就选择 base 或创建实验。训练方法、指标口径和资源调度由项目决定；不依赖外部编排框架或自动通知服务。
 
 ## 必须保留的决策边界
 
@@ -40,6 +40,7 @@ description: Use when establishing or maintaining a research project's experimen
 Python 3.10+，仅标准库。使用实际技能目录调用 `python <skill-directory>/scripts/manage.py --root <project-root> ...`，不依赖可执行位。它不管理 Git 分支、训练、合并或批准。
 
 - `check`：只读检查结构、实验声明必填字段、阶段文档、文件链接、Git 状态及已跟踪输出。报告中的 warning 需人工核对；检查不验证研究质量、授权真实性或所有 Markdown 锚点。
+- `init`：默认预览（也接受 `--dry-run`），加 `--write` 仅补齐缺失的标准目录与根文档模板（`AGENTS.md`、`PROGRESS.md`、`wiki/` 根文档），绝不覆盖已有文件，不操作 Git。已有项目先给适配方案，获授权后再用。
 - `new-experiment NAME --base-branch BRANCH --base-commit FULL_HASH --base-worktree ABS_PATH --development-branch NEW_BRANCH --development-worktree ABS_PATH [--family FAMILY]`：默认预览（也接受 `--dry-run`）。确认已从用户取得本次 base/策略授权后，才加 `--write`。base 必须干净且 branch/HEAD/commit 一致，目标不可已存在，开发分支名应尚未创建。先生成文档，再按已确认策略单独创建 Git 分支/worktree；CLI 不创建它们。
 - `wiki-index --check`：默认只读，列出预期索引，过期返回非零。`--write` 只更新 index.md 中带标记的生成区，保留其他正文；第一次添加区块后人工处理重复的旧目录。实验状态只读取文档显式的 `状态：` 行，不推断完成。
 

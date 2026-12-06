@@ -34,7 +34,7 @@ experiments/
 
 study.json 的基本字段为 schema_version=1、name、historical_import、base(branch/commit/worktree)、development(branch/worktree)。family 等算法字段由项目选择。历史来源未知时可以标 null，并明确缺失原因，不填当前 base 冒充历史版本。
 
-训练和评测工具属于项目，不纳入本技能。实验 worktree 可复用主目录数据和输出，但必须记录实际执行代码、配置、依赖与产物位置；不混用管理目录旧代码和开发工作区新声明。
+训练和评测工具属于项目，不纳入本技能。实验 worktree 可复用主目录数据和输出，但必须记录实际执行代码、配置、依赖与产物位置；不混用管理目录旧代码和开发工作区新声明。若训练产物存放在集群 scratch 或外部存储，应在 `configs/` 或 `outputs/runs/<run-id>/` 的索引/manifest 中记录真实外部路径与校验信息，不要将 `experiments/<name>` 目录本身设为 symlink。
 
 ## 归档、合并与清理
 
