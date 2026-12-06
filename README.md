@@ -1,94 +1,216 @@
 <div align="center">
 
-# Experiment-to-Wiki · 科研实验追踪与知识归档
+<img src="assets/banner.svg" alt="Experiment-to-Wiki Banner" width="100%" />
 
-**相隔三个月，再打开项目，你还能说清当初为什么做这个实验吗？**
+<br />
 
-一个轻量的 Codex skill。用 Git 追踪实验代码，用阶段记录跟进进度。配置和原始输出留在实验目录，方法、证据与结论在 wiki 中持续积累。
+[![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-38BDF8?style=flat-square)](SKILL.md)
+[![Python](https://img.shields.io/badge/Python-3.10%2B_stdlib-60A5FA?style=flat-square)](scripts/manage.py)
+[![Dependencies](https://img.shields.io/badge/Dependencies-Zero-34D399?style=flat-square)](scripts/manage.py)
+[![Workflow](https://img.shields.io/badge/Workflow-Human--Gated_5--Stage-A78BFA?style=flat-square)](references/experiment-lifecycle.md)
+[![Storage](https://img.shields.io/badge/Storage-Git--Native_Markdown-F472B6?style=flat-square)](references/wiki-workflow.md)
 
-[实验生命周期](references/experiment-lifecycle.md) · [Git 工作区](references/project-workflow.md) · [Wiki 约定](references/wiki-workflow.md) · [快速开始](#快速开始)
+<p>
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p>
+  <a href="#why-experiment-to-wiki">Why</a> ·
+  <a href="#workflow-at-a-glance">Workflow</a> ·
+  <a href="#the-5-stage-experiment-lifecycle">5-Stage Lifecycle</a> ·
+  <a href="#two-directories-two-reading-depths">Architecture</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#lightweight-cli">CLI</a>
+</p>
 
 </div>
 
-## 为什么做 Experiment-to-Wiki
+---
 
-读一个旧实验，通常有两种理由。讨论方法时，你想知道“改了什么、为什么有效、结论在哪些条件下成立”。准备复现时，你才需要找出当时的 commit、配置、seed 和逐例输出。把这些内容都塞进一篇不断增长的笔记，读者得先翻过几屏日志，才能找到当初的问题。
+> **Three months from now, when you reopen a research repo, can you still explain why you ran that experiment — and trace every number back to the exact commit, config, and seed?**
 
-Experiment-to-Wiki 的出发点是 **keep it simple and efficient**。整套流程可以独立使用，无需部署 ARIS。平时讨论一个假设，只需写一页讨论；决定投入资源验证它时，再建立实验记录。项目沿用已有的训练和评测工具，长期维护的是一组可以直接阅读、用 Git 比较改动的文件。
+**Experiment-to-Wiki** (`research-project-management`) is a lightweight, Git-native **Agent Skill** for Codex, Claude Code, Antigravity, Cursor, and any `SKILL.md`-compatible coding agent. It keeps **execution artifacts & reproducibility details** inside `experiments/` while distilling **methods, evidence, and conclusions** into a structured `wiki/` — with strict human approval gates at every stage.
 
-## 从一个问题到一条结论
+---
 
-假设你正在讨论“更长的上下文能改善长序列上的预测吗？”这条研究线索可以这样留下来：
+## Why Experiment-to-Wiki
 
-| 什么时候 | 写在哪里 | 留给下一位读者什么 |
-| --- | --- | --- |
-| 提出猜想 | `wiki/discussion/` | 为什么怀疑上下文太短？还有哪些解释？哪些问题仍有分歧？ |
-| 决定做对照 | `experiments/context-window/` | 在同一个 base 上改变窗口长度，记录固定的对照条件、预算、指标和验收方案。 |
-| 读完结果 | `wiki/experiments/context-window.md` | 一张带分母的结果表，注明哪些长度区间支持假设、哪些仍缺证据，链接到配置与逐例输出。 |
-| 多轮实验后形成综述 | `wiki/formal/` | 研究者明确要求定稿时，综合相关讨论与实验，写清方法、结论及适用范围。 |
+You usually revisit an old experiment for one of two very different reasons:
+- **When thinking about methods**, you want to know *what changed, why it worked, and under what conditions the claim holds*.
+- **When reproducing a run**, you need the *exact commit, config, seed, budget, and per-case outputs*.
 
-这是一个组织示例。即使某组运行失败，读者仍能沿着摘要回到实验记录，区分“观察到退化”和“这一组没有有效结果”。
+Shoving both into a single ever-growing doc forces readers to scroll past screens of logs just to find the original hypothesis. **Experiment-to-Wiki** is built around **keep it simple and efficient**: plain Markdown + Git, zero external orchestration servers, zero second state databases.
 
-## 实验怎样推进
+| Common AI-Assisted Research Pain | With Experiment-to-Wiki |
+| --- | --- |
+| *"Which commit actually produced Table 2?"* | Every experiment pins a clean **base branch + full commit hash + worktree** in `study.json` before design begins. |
+| *Agent silently launches expensive training or rewrites final notes.* | **Strict human gates** between stages; `wiki/formal/` is never touched unless you explicitly ask. |
+| *Failed runs get overwritten; denominators disappear.* | Raw configs, logs, and failed seeds stay untouched; reruns write to new subdirectories; tables require explicit denominators and exclusion rules. |
+| *Heavyweight trackers that break or rot across clusters.* | **Plain files + stdlib-only Python CLI** (`init`, `check`, `new-experiment`, `wiki-index`) that works anywhere, including `LC_ALL=C` HPC nodes. |
 
-每个命名实验在 `experiments/PROGRESS.md` 中追踪。阶段交付后标记“已完成待确认”，由研究者确认下一阶段；在已批准的运行矩阵和预算内，训练与评测可以连续完成。
+---
 
-| 阶段 | 核心问题 | 交付 |
-| --- | --- | --- |
-| ① 设计 | 什么观察能支持或推翻假设？ | `study.json` 固定 base，`docs/design.md` 记录对照、指标、预算和停止条件 |
-| ② 代码 | 实现是否真的改变了设计中的变量？ | 可运行的实验分支、实现差异与验证记录 |
-| ③ 运行 | 批准的组合实际跑出了什么？ | 配置、日志、checkpoint、逐例结果，以及失败或遗漏项 |
-| ④ 代码归档 | 如何找回并复现当时的实现？ | 精确 commit、工作区、复现命令和验证范围 |
-| ⑤ 结果归档 | 数据支持多强的结论？ | 完整统计、异常、排除口径、限制，以及链接回证据的 wiki 摘要 |
+## Workflow at a Glance
 
-**分支标识一版实现，worktree 隔离一个工作现场。** 设计前确认干净的 base 分支和完整 commit。小改动可以在新分支上完成；需要并行开发或已有训练占用目录时，为实验分支使用独立 worktree。代码归档留下可复现的坐标，合并与清理各自单独决定。
-
-## 两个目录，两种阅读深度
-
-```text
-experiments/                    # 执行与复现
-├── PROGRESS.md                 # 各实验目前推进到哪一步
-└── context-window/
-    ├── study.json              # base 与开发分支、工作区
-    ├── docs/                   # 设计、实现、确认、代码归档、结果报告
-    ├── configs/                # 实际运行配置或索引
-    └── outputs/                # runs / evaluations / validation / analysis
-
-wiki/                           # 跨实验延续的研究思路
-├── discussion/                 # 按日期保留问题、建议、共识与分歧
-├── experiments/                # 每组实验一页，提炼方法差异、结果和限制
-├── formal/                     # 明确要求定稿的理论、实验展示与综合总结
-├── project.md                  # 研究目标和当前计划
-├── index.md                    # 文档入口
-├── log.md                      # 维护记录
-└── AGENTS.md                   # 项目自己的 wiki 约定
+```mermaid
+flowchart LR
+    D["💬 wiki/discussion/<br/>Ideas, Debates & Open Questions"] -->|"Decide to invest compute"| G0{{"🔐 Confirm Clean Base<br/>& Branch / Worktree"}}
+    G0 --> S1["① Design<br/>study.json + design.md"]
+    S1 -->|"Human approves"| S2["② Code<br/>implementation.md"]
+    S2 -->|"Approve matrix & budget"| S3["③ Run<br/>Train & Eval"]
+    S3 -.->|"Bug found · Confirm rollback"| S2
+    S3 -->|"Human approves"| S4["④ Code Archive<br/>code-archive.md"]
+    S4 -->|"Human approves"| S5["⑤ Result Archive<br/>results.md"]
+    S5 --> W["📊 wiki/experiments/<br/>Evidence-Linked Summary"]
+    W -.->|"Explicit request only"| F["📘 wiki/formal/<br/>Formal Synthesis"]
 ```
 
-### 四条组织原则
+### From a Question to a Conclusion
 
-1. **把细节放在产生它的地方。** 配置、日志和逐例输出随实验保存。重跑写入新位置，保留失败记录；大体积输出留在 Git 之外。
-2. **让结论可以反向核查。** Wiki 写清方法差异、适用条件和结果口径，并指向具体证据。遇到可疑数字时，读者能一路查到分母和排除项。
-3. **让不同成熟度的想法各有位置。** Discussion 容得下猜想和反对意见；实验页陈述观测；formal 承载经研究者决定写下的综合判断。
-4. **让维护成本与问题大小相称。** 状态在 PROGRESS 中维护一次；索引从文档生成。补一个链接就改一处，值得投入算力的问题才进入实验流程。
+Suppose you are investigating: *"Does a longer context window improve long-horizon prediction?"*
 
-## 快速开始
+| Moment | Where It Lives | What Future Readers Get |
+| --- | --- | --- |
+| **Forming a hypothesis** | `wiki/discussion/` | Why you suspect context is too short, alternative explanations, and unresolved disagreements (separating agent suggestions from researcher consensus). |
+| **Running a controlled study** | `experiments/context-window/` | Controlled window lengths on one pinned base commit, with fixed metrics, seeds, compute budget, and stopping criteria. |
+| **Reading the outcome** | `wiki/experiments/context-window.md` | A table with explicit counts & denominators showing which regimes support the claim and where evidence is missing, linked straight to raw outputs. |
+| **Synthesizing across studies** | `wiki/formal/` | Created **only when you explicitly ask** to synthesize multiple discussions and experiments into a formal write-up with scope boundaries. |
 
-将仓库克隆到 Codex 的 skills 目录，保留技能的调用名：
+---
+
+## The 5-Stage Experiment Lifecycle
+
+Each named experiment is tracked in `experiments/PROGRESS.md`. After finishing a stage, the agent marks it **Pending Confirmation** (`已完成待确认`) and presents a concise 4-item handoff (deliverables, verification & limits, unexecuted items, proposed next scope & budget).
+
+| Stage | Core Question | Deliverables |
+| --- | --- | --- |
+| **① Design** | What observation would support or falsify the hypothesis? | `study.json` pinning base commit/branch/worktree; `docs/design.md` with controls, metrics, seeds, budget, and stopping rules |
+| **② Code** | Does the implementation actually change the intended variable? | Runnable experiment branch/worktree, `docs/implementation.md`, diff summary, and authorized smoke checks |
+| **③ Run** | What did the approved matrix actually produce? | Configs, logs, checkpoints, per-case outputs, plus explicit records of any failures or omissions |
+| **④ Code Archive** | How do we recover and reproduce the exact code? | `docs/code-archive.md` with exact commit, branch/worktree, replay commands, and verification scope |
+| **⑤ Result Archive** | How strong a claim does the data actually support? | `docs/results.md` with full stats, anomalies, exclusion rules, limits, and an evidence-linked `wiki/experiments/<name>.md` |
+
+> [!IMPORTANT]
+> **Hard Boundaries Kept by the Skill**
+> - *"Tests passed"*, *"Training finished"*, or *"Draft next steps"* are **not** approvals for the next stage.
+> - Inside an already-approved matrix and budget, training can proceed directly to evaluation without nagging per model — but extra seeds, retries over budget, or config changes require re-approval.
+> - **Archiving never implies** `git merge`, `cherry-pick`, or deleting branches/worktrees. Those are always separate, explicit actions.
+> - Ordinary coding, link fixes, or theory discussions **do not** trigger the 5-stage ceremony.
+
+---
+
+## Two Directories, Two Reading Depths
+
+```text
+experiments/                       # Execution & Reproducibility
+├── AGENTS.md                      # Local execution rules & cluster/eval notes
+├── PROGRESS.md                    # Manual stage authority across all studies
+└── context-window/
+    ├── study.json                 # Pinned base commit + dev branch/worktree
+    ├── docs/                      # design, implementation, approvals, code-archive, results
+    ├── configs/                   # Actual run configs or external-storage manifests
+    └── outputs/                   # runs / evaluations / validation / analysis (gitignored)
+
+wiki/                              # Cross-Experiment Knowledge
+├── AGENTS.md                      # Local wiki rules & formal-doc boundary
+├── project.md                     # Overall goals, confirmed plan vs. candidate ideas
+├── index.md                       # Navigation entry (auto-updated managed block)
+├── log.md                         # Timestamped maintenance log
+├── discussion/                    # YYYYMMDD-topic.md — ideas, debates, open questions
+├── experiments/                   # One summary page per experiment, linked to evidence
+└── formal/                        # Explicit-only formal theory, results & synthesis
+```
+
+### Four Guiding Principles
+
+1. **Keep details where they are produced.** Configs, logs, and per-case outputs live inside the experiment directory (and out of Git). Reruns write to new folders; failed runs are never erased.
+2. **Make every claim auditable backwards.** Wiki pages state method diffs, applicability conditions, and metric definitions, linking directly to raw evidence so any suspicious number can be traced to its denominator.
+3. **Give ideas of different maturity their own home.** `discussion/` welcomes conjectures and dissent; `experiments/` reports observations; `formal/` holds researcher-approved synthesis.
+4. **Match maintenance cost to problem size.** State lives once in `PROGRESS.md`; indexes are generated from files. Fixing a typo takes one edit; only compute-worthy questions enter the 5-stage lifecycle.
+
+---
+
+## Quick Start
+
+### 1. Install the Skill
+
+Clone into your agent's skills directory (keeping the skill folder name `research-project-management`):
 
 ```bash
+# Codex
 git clone https://github.com/MJianM/experiment-to-wiki.git \
   "${CODEX_HOME:-$HOME/.codex}/skills/research-project-management"
 ```
 
-在研究项目中打开新的 Codex 会话，可以这样开始：
+> [!TIP]
+> **Using Claude Code, Antigravity, Cursor, or another `SKILL.md` agent?**
+> Clone this repository into your client's skills folder (e.g., `~/.claude/skills/research-project-management` or your workspace `.skills/` directory) and reference `SKILL.md`.
 
-> 使用 $research-project-management，整理我们关于上下文窗口的讨论，保留分歧和待验证问题。
+### 2. Initialize or Check a Research Project
 
-也可以直接运行只读结构检查。CLI 使用 Python 3.10+ 标准库，在研究项目根目录执行：
+The bundled CLI requires **Python 3.10+ (stdlib only)** and never mutates Git branches, approvals, or existing files:
 
 ```bash
-python3 "${CODEX_HOME:-$HOME/.codex}/skills/research-project-management/scripts/manage.py" \
-  --root "$PWD" check
+SKILL_DIR="${CODEX_HOME:-$HOME/.codex}/skills/research-project-management"
+
+# Preview missing project skeleton files (dry-run by default)
+python3 "$SKILL_DIR/scripts/manage.py" --root "$PWD" init
+
+# Create only missing directories & root templates (never overwrites existing files)
+python3 "$SKILL_DIR/scripts/manage.py" --root "$PWD" init --write
+
+# Run read-only structural, schema, link, and Git hygiene checks
+python3 "$SKILL_DIR/scripts/manage.py" --root "$PWD" check
 ```
 
-`new-experiment` 可以预览实验模板，`wiki-index --check` 可以检查索引是否过期。分支创建、资源投入和正式定稿由研究者决定。完整参数与写入行为见[技能说明](SKILL.md)。
+### 3. Start Talking to Your Agent
+
+<details>
+<summary><strong>💬 Copy-pasteable Agent Prompt Examples</strong> (click to expand)</summary>
+
+**Capture a research discussion without starting an experiment:**
+> Use `$research-project-management` to summarize our discussion on context window length into `wiki/discussion/`, clearly separating agent suggestions, confirmed consensus, and open disagreements.
+
+**Propose a new experiment (triggers base & branch/worktree confirmation):**
+> Use `$research-project-management` to start a new experiment `context-window` comparing 4k vs. 16k context on our current clean `main` branch. Propose the base commit, branch/worktree strategy, and design plan before creating anything.
+
+**Check structure & refresh the wiki index:**
+> Use `$research-project-management` to run `check`, update the managed block in `wiki/index.md`, and append a real entry to `wiki/log.md`.
+
+**Archive results after an approved run completes:**
+> Use `$research-project-management` to archive the results of `context-window` into `docs/results.md` and `wiki/experiments/context-window.md` with full denominators, failed seeds, and raw output links. Do not touch `wiki/formal/` or merge branches.
+
+</details>
+
+---
+
+## Lightweight CLI
+
+All commands default to **read-only / preview** mode and output structured JSON. The CLI intentionally **cannot** approve stages, launch training, create Git branches, merge code, or edit `wiki/formal/`.
+
+| Command | Default Mode | What It Does |
+| --- | --- | --- |
+| `check` | Read-only | Validates directory layout, `study.json` schema, 5 stage docs, Markdown links (ignoring code blocks/spans), Git status, and untracked `outputs/`. |
+| `init [--write]` | `--dry-run` | Previews or creates missing skeleton directories & root templates (`AGENTS.md`, `PROGRESS.md`, `wiki/{index,log,project,AGENTS}.md`); **never overwrites** existing files. |
+| `new-experiment NAME ... [--write]` | `--dry-run` | Verifies base worktree is clean and branch/HEAD/commit match, then atomically scaffolds `experiments/NAME/` (`study.json`, 5 stage docs, `configs/`, `outputs/`). |
+| `wiki-index [--check \| --write]` | `--check` | Checks if `wiki/index.md` is stale (non-zero exit if outdated); `--write` updates only the `<!-- research-project-management:index:start/end -->` block, preserving all human prose. |
+
+<details>
+<summary><strong>🧪 Run Self-Tests</strong></summary>
+
+```bash
+python3 -m unittest discover -s tests -v
+LC_ALL=C python3 -m unittest discover -s tests -v
+```
+
+</details>
+
+---
+
+## Documentation Map
+
+- [SKILL.md](SKILL.md) — Core skill instructions, decision boundaries, and CLI contract
+- [references/experiment-lifecycle.md](references/experiment-lifecycle.md) — 5-stage deliverables, rollback rules, handoff format, and approval logging
+- [references/project-workflow.md](references/project-workflow.md) — Base branch/worktree strategy, `study.json` schema, and HPC/scratch storage notes
+- [references/wiki-workflow.md](references/wiki-workflow.md) — `discussion/`, `experiments/`, `formal/`, and root document conventions
+- [README.zh-CN.md](README.zh-CN.md) — 简体中文说明文档
