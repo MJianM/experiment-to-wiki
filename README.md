@@ -52,18 +52,9 @@ Shoving both into a single ever-growing doc forces readers to scroll past screen
 
 ## Workflow at a Glance
 
-```mermaid
-flowchart LR
-    D["💬 wiki/discussion/<br/>Ideas, Debates & Open Questions"] -->|"Decide to invest compute"| G0{{"🔐 Confirm Clean Base<br/>& Branch / Worktree"}}
-    G0 --> S1["① Design<br/>study.json + design.md"]
-    S1 -->|"Human approves"| S2["② Code<br/>implementation.md"]
-    S2 -->|"Approve matrix & budget"| S3["③ Run<br/>Train & Eval"]
-    S3 -.->|"Bug found · Confirm rollback"| S2
-    S3 -->|"Human approves"| S4["④ Code Archive<br/>code-archive.md"]
-    S4 -->|"Human approves"| S5["⑤ Result Archive<br/>results.md"]
-    S5 --> W["📊 wiki/experiments/<br/>Evidence-Linked Summary"]
-    W -.->|"Explicit request only"| F["📘 wiki/formal/<br/>Formal Synthesis"]
-```
+<div align="center">
+  <img src="assets/workflow.jpg" alt="Experiment-to-Wiki Human-Gated Research Workflow" width="100%" />
+</div>
 
 ### From a Question to a Conclusion
 

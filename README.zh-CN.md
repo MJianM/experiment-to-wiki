@@ -52,18 +52,9 @@
 
 ## 工作流一览
 
-```mermaid
-flowchart LR
-    D["💬 wiki/discussion/<br/>猜想、讨论与分歧"] -->|"决定投入算力"| G0{{"🔐 确认干净 Base<br/>与分支 / Worktree"}}
-    G0 --> S1["① 设计<br/>study.json + design.md"]
-    S1 -->|"用户确认"| S2["② 代码<br/>implementation.md"]
-    S2 -->|"确认矩阵与预算"| S3["③ 运行<br/>训练与评测"]
-    S3 -.->|"发现 Bug · 确认回退"| S2
-    S3 -->|"用户确认"| S4["④ 代码归档<br/>code-archive.md"]
-    S4 -->|"用户确认"| S5["⑤ 结果归档<br/>results.md"]
-    S5 --> W["📊 wiki/experiments/<br/>带证据链的实验摘要"]
-    W -.->|"仅明确要求时触发"| F["📘 wiki/formal/<br/>正式理论与综合总结"]
-```
+<div align="center">
+  <img src="assets/workflow.jpg" alt="Experiment-to-Wiki 人工门控科研工作流" width="100%" />
+</div>
 
 ### 从一个问题到一条结论
 
